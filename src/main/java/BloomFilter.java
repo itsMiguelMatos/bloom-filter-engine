@@ -3,7 +3,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.util.BitSet;
 
-/** Fixed-size probabilistic membership set. No deletion and no concurrent mutation. */
+/** Fixed-size probabilistic membership set. No deletion; public mutation and queries are synchronized. */
 public final class BloomFilter {
     private final BitSet bits;
     private final int m, k;
@@ -29,14 +29,18 @@ public final class BloomFilter {
             return indices;
         } catch (NoSuchAlgorithmException e) { throw new AssertionError(e); }
     }
-    public void add(String key) { for (int i:positions(key)) bits.set(i); }
-    public boolean mightContain(String key) {
+    public synchronized void add(String key) { for (int i:positions(key)) bits.set(i); }
+    public synchronized boolean mightContain(String key) {
         for (int i:positions(key)) if (!bits.get(i)) return false;
         return true;
     }
+    public synchronized long estimatedDistinctItems(){
+        double fill=fillRatio();
+        return fill>=1?Long.MAX_VALUE:Math.round(-((double)m/k)*Math.log1p(-fill));
+    }
     public int bitCount() { return m; }
     public int hashCount() { return k; }
-    public double fillRatio() { return (double)bits.cardinality()/m; }
+    public synchronized double fillRatio() { return (double)bits.cardinality()/m; }
     public double approximateFalsePositiveRate() { return Math.pow(fillRatio(),k); }
     public static void main(String[] args) {
         var filter = new BloomFilter(10000,0.01);
